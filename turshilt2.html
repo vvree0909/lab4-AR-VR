@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>WebAR Lab</title>
+
+  <!-- model-viewer v3.5.0 -->
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg:     #0a0a0f;
+      --border: #1e1e2e;
+      --accent: #00ffe7;
+      --text:   #e8e8f0;
+      --muted:  #6b6b80;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { height: 100%; }
+
+    body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      display: flex;
+      flex-direction: column;
+      /* НЭН ЧУХАЛ: overflow hidden биш */
+      overflow: hidden;
+    }
+
+    /* grid dots bg */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,255,231,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,231,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: relative; z-index: 20;
+      flex-shrink: 0;
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10,10,15,0.96);
+    }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-box {
+      width: 32px; height: 32px;
+      border: 1.5px solid var(--accent); border-radius: 7px;
+      display: grid; place-items: center;
+      animation: pulse 3s ease-in-out infinite;
+    }
+    .logo-box svg { width: 16px; height: 16px; fill: var(--accent); }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 6px rgba(0,255,231,.3); }
+      50%      { box-shadow: 0 0 18px rgba(0,255,231,.7); }
+    }
+    .logo-name { font-size: 14px; font-weight: 800; letter-spacing: .1em; }
+    .logo-sub  {
+      font-family: 'Space Mono', monospace;
+      font-size: 8px; color: var(--muted);
+      letter-spacing: .15em; text-transform: uppercase; margin-top: 2px;
+    }
+    .live-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; padding: 3px 10px;
+      border-radius: 20px; border: 1px solid var(--accent);
+      color: var(--accent); letter-spacing: .1em;
+      animation: pulse 3s ease-in-out infinite;
+    }
+
+    /* ── LAYOUT ── */
+    .layout {
+      position: relative; z-index: 5;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      /* НЭН ЧУХАЛ: min-height 0 — flexchild-д хэрэгтэй */
+      min-height: 0;
+    }
+    @media (max-width: 680px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    }
+
+    /* ── MODEL VIEWER ── */
+    .viewer-wrap {
+      position: relative;
+      /* overflow hidden БИШ — touch event дамждаг байхын тулд */
+      min-height: 0;
+    }
+
+    model-viewer {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background-color: #08080d;
+      --poster-color: #08080d;
+      /* touch-action auto байх нь чухал */
+      touch-action: auto;
+    }
+
+    /* corner brackets */
+    .c { position: absolute; width: 16px; height: 16px; z-index: 10; pointer-events: none; }
+    .c-tl { top: 12px; left: 12px;  border-top:2px solid var(--accent); border-left:2px solid var(--accent); }
+    .c-tr { top: 12px; right: 12px; border-top:2px solid var(--accent); border-right:2px solid var(--accent); }
+    .c-bl { bottom:12px; left: 12px;  border-bottom:2px solid var(--accent); border-left:2px solid var(--accent); }
+    .c-br { bottom:12px; right: 12px; border-bottom:2px solid var(--accent); border-right:2px solid var(--accent); }
+
+    .scan {
+      position: absolute; left: 0; right: 0; top: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: .25; pointer-events: none; z-index: 10;
+      animation: scandown 6s linear infinite;
+    }
+    @keyframes scandown { 0% { top: 0; } 100% { top: 100%; } }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      border-left: 1px solid var(--border);
+      background: rgba(12,12,20,.97);
+      padding: 18px 16px;
+      display: flex; flex-direction: column; gap: 14px;
+      overflow-y: auto; min-height: 0;
+    }
+    @media (max-width: 680px) {
+      .sidebar { border-left: none; border-top: 1px solid var(--border); overflow-y: auto; max-height: 260px; }
+    }
+
+    .label {
+      font-family: 'Space Mono', monospace;
+      font-size: 8px; letter-spacing: .22em;
+      color: var(--muted); text-transform: uppercase; margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 20px; font-weight: 800; line-height: 1.2;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .desc {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; color: var(--muted); margin-top: 6px; line-height: 1.7;
+    }
+
+    hr { border: none; border-top: 1px solid var(--border); flex-shrink: 0; }
+
+    /* stats */
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .stat {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 6px; padding: 8px 10px; cursor: default;
+      transition: border-color .2s;
+    }
+    .stat:hover { border-color: rgba(0,255,231,.4); }
+    .sv { font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700; color: var(--accent); }
+    .sk { font-size: 9px; color: var(--muted); margin-top: 3px; }
+
+    /* buttons */
+    .btns { display: flex; flex-direction: column; gap: 6px; }
+    .btn {
+      width: 100%; padding: 10px 14px;
+      border-radius: 6px; border: none;
+      font-family: 'Space Mono', monospace; font-size: 10px;
+      letter-spacing: .07em; cursor: pointer;
+      display: flex; align-items: center; gap: 8px; justify-content: center;
+      transition: all .18s;
+    }
+    .btn-primary {
+      background: var(--accent); color: #000; font-weight: 700;
+      box-shadow: 0 0 16px rgba(0,255,231,.25);
+    }
+    .btn-primary:hover { box-shadow: 0 0 26px rgba(0,255,231,.55); transform: translateY(-1px); }
+    .btn-primary:active { transform: none; }
+    .btn-outline {
+      background: transparent; color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-ghost {
+      background: transparent; color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+    .hint-txt {
+      font-family: 'Space Mono', monospace; font-size: 8px;
+      color: var(--muted); text-align: center; letter-spacing: .05em;
+    }
+
+    /* steps */
+    .steps { display: flex; flex-direction: column; gap: 7px; }
+    .step { display: flex; align-items: flex-start; gap: 9px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+    .snum {
+      font-family: 'Space Mono', monospace; font-size: 9px;
+      color: var(--accent); background: rgba(0,255,231,.08);
+      border: 1px solid rgba(0,255,231,.2);
+      border-radius: 3px; padding: 1px 5px; flex-shrink: 0; margin-top: 1px;
+    }
+
+    /* chips */
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      font-family: 'Space Mono', monospace; font-size: 8px;
+      padding: 2px 7px; border-radius: 3px;
+      border: 1px solid rgba(0,255,231,.3);
+      color: var(--accent); background: rgba(0,255,231,.05);
+      letter-spacing: .07em;
+    }
+
+    /* hide default AR button — use our own */
+    model-viewer::part(default-ar-button) { display: none !important; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-box">
+      <svg viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18L20 8.5v7l-8 4-8-4v-7l8-4.32z"/></svg>
+    </div>
+    <div>
+      <div class="logo-name">WEBAR LAB</div>
+      <div class="logo-sub">Augmented Reality Viewer</div>
+    </div>
+  </div>
+  <div class="live-badge">&#9679; LIVE</div>
+</header>
+
+<!-- MAIN -->
+<div class="layout">
+
+  <!-- 3D VIEWER -->
+  <div class="viewer-wrap">
+    <div class="c c-tl"></div>
+    <div class="c c-tr"></div>
+    <div class="c c-bl"></div>
+    <div class="c c-br"></div>
+    <div class="scan"></div>
+
+    <model-viewer
+      id="mv"
+      src="assets/model.glb"
+      ar
+      ar-modes="scene-viewer webxr quick-look"
+      camera-controls
+      touch-action="pan-y"
+      auto-rotate
+      auto-rotate-delay="1000"
+      rotation-per-second="30deg"
+      shadow-intensity="1"
+      shadow-softness="0.8"
+      environment-image="neutral"
+      exposure="1"
+      alt="3D загвар AR-аар харах"
+    ></model-viewer>
+  </div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+
+    <div>
+      <div class="label">// object info</div>
+      <h1>3D Загвар<br>AR Харах</h1>
+      <p class="desc">Камераар орчноо скан хийж,<br>объектыг байрлуулна уу.</p>
+    </div>
+
+    <hr>
+
+    <div>
+      <div class="label">// file stats</div>
+      <div class="stats">
+        <div class="stat"><div class="sv">.GLB</div><div class="sk">Формат</div></div>
+        <div class="stat"><div class="sv" id="filesize">—</div><div class="sk">Хэмжээ</div></div>
+        <div class="stat"><div class="sv">HTTPS</div><div class="sk">Хост</div></div>
+        <div class="stat"><div class="sv">WebXR</div><div class="sk">Технологи</div></div>
+      </div>
+    </div>
+
+    <hr>
+
+    <div class="btns">
+      <div class="label">// controls</div>
+      <button class="btn btn-primary" id="btnAR">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L2 7v10l10 5 10-5V7L12 2z"/>
+        </svg>
+        AR-аар харах
+      </button>
+      <button class="btn btn-outline" id="btnRotate">&#x27F3; Эргэлт ON / OFF</button>
+      <button class="btn btn-ghost"   id="btnReset">&#x21BA; Камер reset</button>
+    </div>
+    <p class="hint-txt">Android: Chrome &nbsp;&middot;&nbsp; iPhone: Safari</p>
+
+    <hr>
+
+    <div>
+      <div class="label">// заавар</div>
+      <div class="steps">
+        <div class="step"><span class="snum">01</span><span>QR уншуулж линк рүү ор</span></div>
+        <div class="step"><span class="snum">02</span><span>"AR-аар харах" товч дар</span></div>
+        <div class="step"><span class="snum">03</span><span>Камер асч гадаргуу илрүүлнэ</span></div>
+        <div class="step"><span class="snum">04</span><span>Дэлгэц дарж объект байрлуул</span></div>
+      </div>
+    </div>
+
+    <hr>
+
+    <div>
+      <div class="label">// ar modes</div>
+      <div class="chips">
+        <span class="chip">scene-viewer</span>
+        <span class="chip">webxr</span>
+        <span class="chip">quick-look</span>
+      </div>
+    </div>
+
+  </aside>
+</div><!-- /layout -->
+
+<script>
+  customElements.whenDefined('model-viewer').then(function () {
+    var mv       = document.getElementById('mv');
+    var rotating = true;
+
+    /* ── AR товч ── */
+    document.getElementById('btnAR').addEventListener('click', function () {
+      if (mv.canActivateAR) {
+        mv.activateAR();
+      } else {
+        alert(
+          'AR энэ төхөөрөмж дээр дэмжигдэхгүй байна.\n' +
+          'Android: Chrome браузер\n' +
+          'iPhone:  Safari браузер ашиглана уу.'
+        );
+      }
+    });
+
+    /* ── Эргэлт ON/OFF ── */
+    document.getElementById('btnRotate').addEventListener('click', function () {
+      rotating = !rotating;
+      mv.autoRotate = rotating;
+      this.style.opacity = rotating ? '1' : '0.5';
+    });
+
+    /* ── Камер reset ── */
+    document.getElementById('btnReset').addEventListener('click', function () {
+      mv.cameraOrbit  = 'auto auto auto';
+      mv.cameraTarget = 'auto auto auto';
+      mv.fieldOfView  = 'auto';
+    });
+
+    /* ── Файлын хэмжээ ── */
+    mv.addEventListener('load', function () {
+      fetch('assets/model.glb', { method: 'HEAD' })
+        .then(function (r) {
+          var cl = r.headers.get('content-length');
+          if (cl) {
+            document.getElementById('filesize').textContent =
+              (parseInt(cl, 10) / 1024 / 1024).toFixed(1) + 'MB';
+          }
+        })
+        .catch(function () {});
+    });
+  });
+</script>
+
+</body>
+</html>
